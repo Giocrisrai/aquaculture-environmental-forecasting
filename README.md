@@ -1,62 +1,92 @@
-# IA para predicción ambiental en centros de cultivo acuícola
+# AI for environmental forecasting at aquaculture sites
 
-> **English summary.** MSc in Artificial Intelligence thesis (UNIR). Deep learning on the outputs of the CROCO-OCEAN high-resolution ocean model to predict time series of environmental variables at a real salmon-farming concession in southern Chile. Includes the NetCDF-to-time-series data engineering and a systematic comparison of DNN, CNN and RNN models. The rest of this document is in Spanish.
+**English** · [Español](README.es.md)
 
-**Prototipo experimental de IA para modelos biogeoquímicos e hidrodinámicos oceanográficos en centros de cultivo, para la predicción de variables e impacto ambiental.**
+Deep-learning forecasts of ocean conditions (temperature, salinity, currents, oxygen and biogeochemistry) at a real salmon-farming concession in southern Chile, trained on outputs of the CROCO-OCEAN ocean model. For aquaculture and environmental-monitoring teams who want early warning of adverse conditions. MSc in Artificial Intelligence thesis (UNIR, 2021).
 
-Trabajo Fin de Máster — Máster Universitario en Inteligencia Artificial (UNIR) · Giocrisrai Godoy Bonillo
-
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3670A0?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![TensorFlow](https://img.shields.io/badge/TensorFlow-FF6F00?style=flat-square&logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
-[![Domain](https://img.shields.io/badge/dominio-acuicultura%20%2F%20oceanograf%C3%ADa-0a6a79?style=flat-square)](#)
+[![Open the main notebook in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Giocrisrai/aquaculture-environmental-forecasting/blob/main/Datos_serie_temporal_TFM.ipynb)
 
-> **Por qué este trabajo importa hoy.** La salmonicultura chilena está obligada a entregar Información Ambiental (INFA) periódica a Sernapesca sobre la condición de la columna de agua y el sedimento de cada concesión. Este prototipo aborda exactamente ese problema: **predecir, a partir de un modelo oceanográfico, las variables ambientales que determinan el riesgo de un centro de cultivo** — antes de que ocurra el evento adverso. Es la base metodológica de una línea de monitoreo ambiental predictivo para acuicultura en aguas reguladas.
+![LSTM forecast of water temperature 24 hours ahead from the previous 24 hours, on three test windows: inputs, true values and predictions](docs/figures/lstm-24h-forecast.png)
 
----
+*LSTM model: 24 hours of history in, 24 hourly temperature predictions out (standardized units), on three test windows. Figure from `Datos_serie_temporal_TFM.ipynb`.*
 
-## Problema
+## Quickstart
 
-Un centro de cultivo de salmones opera bajo condiciones oceanográficas que cambian en el tiempo (temperatura, salinidad, corrientes, oxígeno, variables biogeoquímicas). Cuando esas variables cruzan ciertos umbrales, se generan **impactos ambientales** y **riesgos operacionales** (mortalidad, prealerta, pérdida de la resolución de calificación ambiental). Anticiparlas con horas o días de ventaja tiene valor económico y regulatorio directo.
+The notebooks are stored with their outputs, so you can read every figure and metric on GitHub without running anything. To explore the derived time series locally (needs [uv](https://docs.astral.sh/uv/)):
 
-Este trabajo desarrolla la **interacción entre algoritmos de aprendizaje profundo y un modelo oceanográfico de alta resolución** para predecir las series temporales de esas variables en una concesión marítima real.
+```bash
+git clone https://github.com/Giocrisrai/aquaculture-environmental-forecasting
+cd aquaculture-environmental-forecasting
+uv run --no-project --with pandas python -c "
+import pandas as pd
+df = pd.read_csv('csv_croco_his3feb_mar/data_croco_febr_marz_verano_completa.csv')
+print(df.shape)
+print(df[['temp Celsius', 'salt PSU', 'O2 umol L-1']].describe().round(3))
+"
+```
 
-## Zona de estudio y datos
+This prints `(30690, 30)` and summary statistics for temperature, salinity and dissolved oxygen in the summer campaign.
 
-- **Sitio:** una concesión marítima en el extremo sur de Chile (**Islas Clarence**, región de Magallanes), con estudio de línea base oceanográfico real.
-- **Fuente:** salidas del modelo oceanográfico **CROCO-OCEAN** (Coastal and Regional Ocean COmmunity model) en formato **NetCDF**, para campañas de **verano** e **invierno**, más **batimetría** del sector y la **posición de la jaula** del centro de cultivo.
-- **Ingeniería de datos:** transformación de las salidas NetCDF (mallas espacio-temporales por capas de profundidad) a **series temporales en CSV** ancladas al punto de la concesión, para su manipulación y modelado.
+To re-run the models, open `Datos_serie_temporal_TFM.ipynb` in Colab (badge above) and point the `url_*` paths in the "ubicacion de los archivos" cell at the CSVs in `csv_croco_his3feb_mar/`. The notebooks were written for Google Colab with Google Drive (2021, TensorFlow 2.x).
 
-## Enfoque
+## Key results
 
-Comparación sistemática de tres familias de redes neuronales sobre el problema de predicción de series temporales:
+Mean absolute error on the **test split** (last 10% of the series; 70/20/10 chronological split), in **standardized units** (z-scores using the training mean and standard deviation). The numbers come from `Datos_serie_temporal_TFM.ipynb` and match Tables 41–43 of the thesis.
 
-| Arquitectura | Rol en el estudio |
+| Task | Simple baseline | Best model |
+|---|---|---|
+| Water temperature, 1 hour ahead | 0.0677 (repeat last value) | **0.0148** (LSTM) |
+| All 29 variables, 1 hour ahead | 0.1200 (repeat last value) | **0.0311** (residual LSTM) |
+| All 29 variables, 24 hours ahead from 24 hours of history | 0.1808 (repeat previous day) | **0.0664** (LSTM) |
+
+In the 24-hour task, moving from a dense network (0.1111) to CNN (0.0847) and LSTM (0.0664) helps, while the autoregressive LSTM (0.0696) does not beat the plain LSTM. Full method and discussion are in the [thesis PDF](TFM_Giocrisrai_Godoy_Bonillo_Deposito_extraordinaria.pdf) (in Spanish).
+
+<img src="docs/figures/mae-multistep-24h.png" alt="Bar chart of validation and test MAE for the 24-hour forecast: Last, Repeat, Linear, Dense, Conv, LSTM and AR LSTM" width="400">
+
+## Why it matters
+
+Chilean salmon farms must report environmental information (INFA) on the water column and sediment of each concession to the regulator, Sernapesca. When temperature, salinity, currents, oxygen or biogeochemical variables cross certain thresholds, they cause environmental impact and operational risk (mortality, early alerts, loss of environmental approval). Anticipating them hours or days ahead has direct economic and regulatory value. This prototype couples a high-resolution ocean model with deep learning to forecast those variables at a real concession.
+
+## Study area and data
+
+- **Site:** a maritime concession in the far south of Chile (**Clarence Islands**, Magallanes region), with a real oceanographic baseline study.
+- **Source:** **CROCO-OCEAN** (Coastal and Regional Ocean COmmunity model) outputs in **NetCDF** for **summer** and **winter** campaigns, plus **bathymetry** of the area and the **position of the farm's net pen**.
+- **Data engineering:** conversion of the NetCDF outputs (space-time grids by depth layer) into **CSV time series** anchored to the concession point. The summer campaign has hourly values for 29 variables across 30 depth layers.
+
+## Approach
+
+A systematic comparison of neural-network families on time-series forecasting:
+
+| Architecture | Role in the study |
 |---|---|
-| **DNN** (densa) | Línea base sin estructura temporal explícita |
-| **CNN** (convolucional) | Captura de patrones locales en la ventana temporal |
-| **RNN** (recurrente) | Modelado de dependencia temporal secuencial |
+| **DNN** (dense) | Baseline without explicit temporal structure |
+| **CNN** (convolutional) | Captures local patterns in the time window |
+| **RNN** (recurrent, LSTM) | Models sequential temporal dependence |
 
-El objetivo es **determinar qué familia obtiene mejores métricas** para monitorear y predecir las variables que afectan al centro de cultivo. Los resultados completos, la metodología y las métricas comparadas están en la memoria depositada.
+Each is compared against naive baselines (repeat the last value, repeat the previous day) and a linear model.
 
-## Contenido del repositorio
+## Repository contents
 
-| Archivo | Descripción |
+| File | Description |
 |---|---|
-| `Transformacion_data_croco_tfm.ipynb` | Ingeniería de datos: lectura de NetCDF (CROCO-OCEAN), extracción por capas y construcción de la serie temporal en CSV. |
-| `analisis_de_datos_proyecto_croco_inteligencia_artificial.ipynb` | Exploración de datos, batimetría, máscara del dominio y modelado comparativo (DNN/CNN/RNN). |
-| `Datos_serie_temporal_TFM.ipynb` | Serie temporal consolidada y experimentos. |
-| `csv_croco_his3feb_mar/` | Series temporales derivadas (CSV) de las campañas. |
-| `TFM_Giocrisrai_Godoy_Bonillo_Deposito_extraordinaria.pdf` | Memoria completa del TFM (metodología, resultados, discusión). |
+| `Transformacion_data_croco_tfm.ipynb` | Data engineering: reads the CROCO-OCEAN NetCDF, extracts each depth layer and builds the CSV time series. |
+| `analisis_de_datos_proyecto_croco_inteligencia_artificial.ipynb` | Data exploration, bathymetry and domain mask. |
+| `Datos_serie_temporal_TFM.ipynb` | Consolidated time series, model training and the results above. |
+| `csv_croco_his3feb_mar/` | Derived time series (CSV) from the summer campaign, one file per depth layer plus the combined file. |
+| `TFM_Giocrisrai_Godoy_Bonillo_Deposito_extraordinaria.pdf` | Full thesis (method, results, discussion), in Spanish. |
 
 ## Stack
 
-`Python` · `TensorFlow / Keras` · `xarray / netCDF4` · `NumPy` · `Pandas` · `Matplotlib`
+`Python` · `TensorFlow / Keras` · `xarray / netCDF4` · `NumPy` · `Pandas` · `Matplotlib` · `seaborn`
 
-## De la investigación a la aplicación
+## From research to application
 
-Este prototipo es la semilla metodológica de un producto de **inteligencia ambiental para acuicultura**: ingesta de modelos oceanográficos y sensores, predicción de variables de riesgo, y prealerta temprana alineada con la reportería ambiental exigida por el regulador. El puente entre el modelo físico (CROCO-OCEAN), el dato del centro y el aprendizaje profundo es exactamente donde la IA agrega valor en este dominio.
+This prototype is the methodological seed of an environmental-intelligence product for aquaculture: ingesting ocean models and sensors, forecasting risk variables, and early warning aligned with the environmental reporting the regulator requires.
 
-## Cita
+## Citation
 
 ```
 Godoy Bonillo, G. (2021). Prototipo experimental de IA para modelos biogeoquímicos
@@ -65,10 +95,10 @@ e impacto ambiental. Trabajo Fin de Máster, Máster Universitario en Inteligenc
 Artificial, Universidad Internacional de La Rioja (UNIR).
 ```
 
-## Licencia
+## License
 
-Ver [`LICENSE`](LICENSE). Los datos oceanográficos derivados se incluyen con fines académicos y de reproducibilidad.
+MIT, see [`LICENSE`](LICENSE). The derived oceanographic data are included for academic use and reproducibility.
 
 ---
 
-*Autor: **Giocrisrai Godoy Bonillo** — AI Engineer. Ingeniería de IA para industrias reguladas (acuicultura, medio ambiente marino, manufactura). [github.com/Giocrisrai](https://github.com/Giocrisrai) · [giocrisrai.com](https://giocrisrai.com)*
+*Author: **Giocrisrai Godoy Bonillo**, AI Engineer. AI engineering for regulated industries (aquaculture, marine environment, manufacturing). [github.com/Giocrisrai](https://github.com/Giocrisrai) · [giocrisrai.com](https://giocrisrai.com)*
