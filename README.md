@@ -11,7 +11,7 @@ Deep-learning forecasts of ocean conditions (temperature, salinity, currents, ox
 
 ![LSTM forecast of water temperature 24 hours ahead from the previous 24 hours, on three test windows: inputs, true values and predictions](docs/figures/lstm-24h-forecast.png)
 
-*LSTM model: 24 hours of history in, 24 hourly temperature predictions out (standardized units), on three test windows. Figure from `Datos_serie_temporal_TFM.ipynb`.*
+*LSTM model: 24 hours of history in, 24 hourly temperature predictions out (standardized units), on three test windows. Figure from `Datos_serie_temporal_TFM.ipynb`. The test hours were also in the training data: see [the error found in 2026](#results-and-an-error-found-in-2026).*
 
 ## Quickstart
 
@@ -32,19 +32,21 @@ This prints `(30690, 30)` and summary statistics for temperature, salinity and d
 
 To re-run the models, open `Datos_serie_temporal_TFM.ipynb` in Colab (badge above) and point the `url_*` paths in the "ubicacion de los archivos" cell at the CSVs in `csv_croco_his3feb_mar/`. The notebooks were written for Google Colab with Google Drive (2021, TensorFlow 2.x).
 
-## Key results
+## Results, and an error found in 2026
 
-Mean absolute error on the **test split** (last 10% of the series; 70/20/10 chronological split), in **standardized units** (z-scores using the training mean and standard deviation). The numbers come from `Datos_serie_temporal_TFM.ipynb` and match Tables 41–43 of the thesis.
+> **The published accuracy figures are not valid evidence of forecasting skill.** On 23 December 2026 the 30 "depth layer" files were found to be the same layer repeated 30 times. The transformation notebook indexed the arrays with the depth value (`s_rho_array[capa]`, between -0.98 and -0.02) instead of the layer number.
 
-| Task | Simple baseline | Best model |
+Of the 30,690 rows, only **1,023 are distinct**. The 70/20/10 split was made on the repeated rows, so every hour of the test split was also in the training split. The errors in the notebook and in Tables 41–43 of the thesis therefore measure how well the models recall hours they had already seen:
+
+| Task | Baseline | Best model, on repeated data |
 |---|---|---|
-| Water temperature, 1 hour ahead | 0.0677 (repeat last value) | **0.0148** (LSTM) |
-| All 29 variables, 1 hour ahead | 0.1200 (repeat last value) | **0.0311** (residual LSTM) |
-| All 29 variables, 24 hours ahead from 24 hours of history | 0.1808 (repeat previous day) | **0.0664** (LSTM) |
+| Water temperature, 1 hour ahead | 0.0677 | 0.0148 (LSTM) |
+| All 29 variables, 1 hour ahead | 0.1200 | 0.0311 (residual LSTM) |
+| All 29 variables, 24 hours ahead | 0.1808 | 0.0664 (LSTM) |
 
-In the 24-hour task, moving from a dense network (0.1111) to CNN (0.0847) and LSTM (0.0664) helps, while the autoregressive LSTM (0.0696) does not beat the plain LSTM. Full method and discussion are in the [thesis PDF](TFM_Giocrisrai_Godoy_Bonillo_Deposito_extraordinaria.pdf) (in Spanish).
+As a first check, a linear model and a small neural network were trained on the 1,023 distinct hours, split by time. Neither beat the simple baselines. The LSTM has not been retrained, and the test split is small (56 to 79 windows), so this is an indication and not a final result.
 
-<img src="docs/figures/mae-multistep-24h.png" alt="Bar chart of validation and test MAE for the 24-hour forecast: Last, Repeat, Linear, Dense, Conv, LSTM and AR LSTM" width="400">
+The notebook now uses the layer number. The CSV files, the outputs stored in the notebooks and the thesis PDF are kept as they were in 2021. New results need the original CROCO NetCDF file, which is not in this repository. To check the repetition yourself: `md5sum csv_croco_his3feb_mar/data_croco_febr_marz_capa_*.csv`.
 
 ## Why it matters
 
@@ -54,7 +56,7 @@ Chilean salmon farms must report environmental information (INFA) on the water c
 
 - **Site:** a maritime concession in the far south of Chile (**Clarence Islands**, Magallanes region), with a real oceanographic baseline study.
 - **Source:** **CROCO-OCEAN** (Coastal and Regional Ocean COmmunity model) outputs in **NetCDF** for **summer** and **winter** campaigns, plus **bathymetry** of the area and the **position of the farm's net pen**.
-- **Data engineering:** conversion of the NetCDF outputs (space-time grids by depth layer) into **CSV time series** anchored to the concession point. The summer campaign has hourly values for 29 variables across 30 depth layers.
+- **Data engineering:** conversion of the NetCDF outputs (space-time grids by depth layer) into **CSV time series** anchored to the concession point. The summer campaign has hourly values for 29 variables. It was meant to cover 30 depth layers, but all 30 files hold the same one.
 
 ## Approach
 
@@ -75,7 +77,7 @@ Each is compared against naive baselines (repeat the last value, repeat the prev
 | `Transformacion_data_croco_tfm.ipynb` | Data engineering: reads the CROCO-OCEAN NetCDF, extracts each depth layer and builds the CSV time series. |
 | `analisis_de_datos_proyecto_croco_inteligencia_artificial.ipynb` | Data exploration, bathymetry and domain mask. |
 | `Datos_serie_temporal_TFM.ipynb` | Consolidated time series, model training and the results above. |
-| `csv_croco_his3feb_mar/` | Derived time series (CSV) from the summer campaign, one file per depth layer plus the combined file. |
+| `csv_croco_his3feb_mar/` | Derived time series (CSV) from the summer campaign, 30 identical files plus the combined file (see the error above). |
 | `TFM_Giocrisrai_Godoy_Bonillo_Deposito_extraordinaria.pdf` | Full thesis (method, results, discussion), in Spanish. |
 
 ## Stack
