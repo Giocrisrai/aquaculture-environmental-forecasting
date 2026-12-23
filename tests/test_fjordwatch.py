@@ -231,6 +231,17 @@ def test_agente(sin_red):
     assert "not a sensor" in json.loads(pron.content[0].text)["notice"]
 
 
+def test_las_cifras_del_readme_y_del_video_son_las_mismas():
+    zonas = json.loads((RAIZ / "video/data.json").read_text(encoding="utf-8"))["zones"]
+    texto = (RAIZ / "README.md").read_text(encoding="utf-8")
+    for z in zonas:
+        e = z["evaluation"]
+        base, usado, chronos = (np.mean(e["mae"][k]) for k in ("persistence", e["model"], "Chronos-3 mini"))
+        fila = (f"| {z['name']} | {base:.2f} | {usado:.2f} | {chronos:.2f} | {100 * (1 - usado / base):.0f}% "
+                f"| {100 * e['coverage']:.0f}% |")
+        assert fila in texto
+
+
 # --- Panel -----------------------------------------------------------------------------
 
 def test_panel_completo(sin_red, tmp_path):

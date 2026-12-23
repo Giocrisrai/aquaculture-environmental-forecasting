@@ -8,7 +8,7 @@ Warm water holds less oxygen, and salmon need more of it. Fjordwatch forecasts s
 [![Dashboard](https://github.com/Giocrisrai/aquaculture-environmental-forecasting/actions/workflows/dashboard.yml/badge.svg)](https://giocrisrai.github.io/aquaculture-environmental-forecasting/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**[Open the live dashboard](https://giocrisrai.github.io/aquaculture-environmental-forecasting/)**, updated every day.
+**[Open the live dashboard](https://giocrisrai.github.io/aquaculture-environmental-forecasting/)**, updated every day. **[Watch the 94-second video](https://giocrisrai.github.io/aquaculture-environmental-forecasting/explainer.mp4)** (1440p, no sound).
 
 ![Dashboard for Reloncaví Sound: latest temperature, warmest day ahead, oxygen needed, and a chart of the last 90 days with the seven-day forecast](docs/figures/fjordwatch.jpg)
 
@@ -51,17 +51,17 @@ uv run uvicorn fjordwatch.api:app             # serve it with the API
 
 ## How good is the forecast?
 
-Mean absolute error over the seven days ahead, in °C, on 111 past start days per area that were not used to choose the model (run of 23 December 2026, without Chronos-3):
+Mean absolute error over the seven days ahead, in °C, on 111 past start days per area that were not used to choose the model (run of 23 December 2026):
 
-| Area | "Same as today" | Fjordwatch | Better by | 80% band held |
-|---|---|---|---|---|
-| Reloncaví Sound | 0.57 | 0.50 | 12% | 81% |
-| Quellón, Chiloé | 0.34 | 0.30 | 13% | 78% |
-| Melinka, Guaitecas | 0.41 | 0.37 | 12% | 79% |
-| Aysén channels | 0.51 | 0.45 | 13% | 81% |
-| Clarence Island, Magallanes | 0.30 | 0.27 | 8% | 78% |
+| Area | "Same as today" | Fjordwatch | Chronos-3 alone | Better by | 80% band held |
+|---|---|---|---|---|---|
+| Reloncaví Sound | 0.57 | 0.50 | 0.52 | 12% | 81% |
+| Quellón, Chiloé | 0.34 | 0.30 | 0.30 | 13% | 78% |
+| Melinka, Guaitecas | 0.41 | 0.37 | 0.36 | 12% | 79% |
+| Aysén channels | 0.51 | 0.45 | 0.44 | 13% | 81% |
+| Clarence Island, Magallanes | 0.30 | 0.27 | 0.28 | 8% | 78% |
 
-The gain over assuming no change is real but modest. The dashboard keeps every forecast it publishes and scores it when the value arrives, next to "no change" and the data provider's own forecast.
+The gain over assuming no change is real but modest. Chronos-3, a pretrained AI model, matched the simple models here but did not beat them, so no area uses it for now. The dashboard keeps every forecast it publishes and scores it when the value arrives, next to "no change" and the data provider's own forecast.
 
 How it works:
 
@@ -81,7 +81,7 @@ How it works:
 
 The sample sensor file comes from the thesis' ocean model, not from a sensor. Its dates assume that the simulation clock started on 1 January 2020.
 
-Tests: `uv run pytest`. The code is in `fjordwatch/`, the dashboard in `web/`.
+Tests: `uv run pytest`. The code is in `fjordwatch/`, the dashboard in `web/`. To render the video again: `python video/montar.py docs/explainer.mp4` (needs ffmpeg and a Chromium browser).
 
 # The 2021 thesis
 

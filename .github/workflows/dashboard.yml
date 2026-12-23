@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["fjordwatch/**", "web/**", "uv.lock", ".github/workflows/dashboard.yml"]
+    paths: ["fjordwatch/**", "web/**", "uv.lock", "docs/explainer.mp4", ".github/workflows/dashboard.yml"]
 permissions: { contents: read }
 concurrency: { group: pages, cancel-in-progress: false }
 jobs:
@@ -30,6 +30,7 @@ jobs:
             echo "::warning::Chronos-3 did not run: publishing with the simpler models only"
             uv run --no-sync python -m fjordwatch.panel sitio --anterior "$ANTERIOR"
           fi
+      - run: cp docs/explainer.mp4 sitio/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with: { path: sitio }
   deploy:

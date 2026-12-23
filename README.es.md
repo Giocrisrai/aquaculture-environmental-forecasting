@@ -8,7 +8,7 @@ El agua más cálida contiene menos oxígeno, y el salmón necesita más. Fjordw
 [![Panel](https://github.com/Giocrisrai/aquaculture-environmental-forecasting/actions/workflows/dashboard.yml/badge.svg)](https://giocrisrai.github.io/aquaculture-environmental-forecasting/)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-green)](LICENSE)
 
-**[Abrir el panel en vivo](https://giocrisrai.github.io/aquaculture-environmental-forecasting/)** (en inglés), actualizado cada día.
+**[Abrir el panel en vivo](https://giocrisrai.github.io/aquaculture-environmental-forecasting/)** (en inglés), actualizado cada día. **[Ver el video de 94 segundos](https://giocrisrai.github.io/aquaculture-environmental-forecasting/explainer.mp4)** (en inglés, 1440p, sin sonido).
 
 ![Panel del seno de Reloncaví: última temperatura, día más cálido que viene, oxígeno necesario y gráfico de los últimos 90 días con el pronóstico a siete días](docs/figures/fjordwatch.jpg)
 
@@ -51,17 +51,17 @@ uv run uvicorn fjordwatch.api:app             # lo sirve junto con la API
 
 ## ¿Qué tan bueno es el pronóstico?
 
-Error absoluto medio en los siete días, en °C, sobre 111 fechas de partida por zona que no se usaron para elegir el modelo (ejecución del 23 de diciembre de 2026, sin Chronos-3):
+Error absoluto medio en los siete días, en °C, sobre 111 fechas de partida por zona que no se usaron para elegir el modelo (ejecución del 23 de diciembre de 2026):
 
-| Zona | «Igual que hoy» | Fjordwatch | Mejora | La banda del 80 % acertó |
-|---|---|---|---|---|
-| Seno de Reloncaví | 0,57 | 0,50 | 12 % | 81 % |
-| Quellón, Chiloé | 0,34 | 0,30 | 13 % | 78 % |
-| Melinka, Guaitecas | 0,41 | 0,37 | 12 % | 79 % |
-| Canales de Aysén | 0,51 | 0,45 | 13 % | 81 % |
-| Isla Clarence, Magallanes | 0,30 | 0,27 | 8 % | 78 % |
+| Zona | «Igual que hoy» | Fjordwatch | Solo Chronos-3 | Mejora | La banda del 80 % acertó |
+|---|---|---|---|---|---|
+| Seno de Reloncaví | 0,57 | 0,50 | 0,52 | 12 % | 81 % |
+| Quellón, Chiloé | 0,34 | 0,30 | 0,30 | 13 % | 78 % |
+| Melinka, Guaitecas | 0,41 | 0,37 | 0,36 | 12 % | 79 % |
+| Canales de Aysén | 0,51 | 0,45 | 0,44 | 13 % | 81 % |
+| Isla Clarence, Magallanes | 0,30 | 0,27 | 0,28 | 8 % | 78 % |
 
-La mejora frente a suponer que nada cambia es real, pero modesta. El panel guarda cada pronóstico que publica y lo evalúa cuando llega el dato, junto a «nada cambia» y al pronóstico del propio proveedor.
+La mejora frente a suponer que nada cambia es real, pero modesta. Chronos-3, un modelo de IA ya entrenado, igualó aquí a los modelos simples pero no los superó, así que por ahora ninguna zona lo usa. El panel guarda cada pronóstico que publica y lo evalúa cuando llega el dato, junto a «nada cambia» y al pronóstico del propio proveedor.
 
 Cómo funciona:
 
@@ -81,7 +81,7 @@ Cómo funciona:
 
 El archivo de sensores de muestra viene del modelo oceánico de la tesis, no de un sensor. Sus fechas suponen que el reloj de la simulación partió el 1 de enero de 2020.
 
-Pruebas: `uv run pytest`. El código está en `fjordwatch/` y el panel en `web/`.
+Pruebas: `uv run pytest`. El código está en `fjordwatch/` y el panel en `web/`. Para volver a generar el video: `python video/montar.py docs/explainer.mp4` (requiere ffmpeg y un navegador Chromium).
 
 # La tesis de 2021
 
