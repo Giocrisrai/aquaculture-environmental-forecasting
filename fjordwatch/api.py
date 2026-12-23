@@ -33,18 +33,47 @@ async def _proveedor_caido(_: Request, error: requests.RequestException) -> JSON
 
 @app.middleware("http")
 async def _cabeceras(peticion: Request, seguir):
-    # Se rechaza antes de recibir el cuerpo; los 64 KB de más son para las cabeceras del formulario.
-    if peticion.method == "POST":
-        largo = peticion.headers.get("content-length", "")
-        if not largo.isdigit():
-            return JSONResponse({"detail": "Content-Length is required"}, 411)
-        if int(largo) > LIMITE + 65536:
-            return JSONResponse({"detail": "File over 5 MB"}, 413)
     respuesta = await seguir(peticion)
     respuesta.headers["X-Content-Type-Options"] = "nosniff"
     respuesta.headers["X-Frame-Options"] = "DENY"
     respuesta.headers["Referrer-Policy"] = "no-referrer"
     return respuesta
+
+
+class LimiteCuerpo:
+    """Corta la petición según los bytes que llegan de verdad, no según lo que declare la cabecera."""
+
+    def __init__(self, siguiente, maximo: int = LIMITE + 65536) -> None:  # 64 KB para el formulario
+        self.siguiente, self.maximo = siguiente, maximo
+
+    async def __call__(self, ambito, recibir, enviar) -> None:
+        recibidos, excedido, respondido = 0, False, False
+
+        async def contar():
+            nonlocal recibidos, excedido
+            mensaje = await recibir()
+            recibidos += len(mensaje.get("body", b""))
+            if recibidos > self.maximo:
+                excedido = True
+                raise HTTPException(413, "File over 5 MB")
+            return mensaje
+
+        async def responder(mensaje):
+            nonlocal respondido
+            if not excedido:  # si se cortó, el lector del formulario respondería un 400 confuso
+                respondido = True
+                await enviar(mensaje)
+
+        try:
+            await self.siguiente(ambito, contar, responder)
+        except HTTPException:
+            if not excedido:
+                raise
+        if excedido and not respondido:
+            await JSONResponse({"detail": "File over 5 MB"}, 413)(ambito, recibir, enviar)
+
+
+app.add_middleware(LimiteCuerpo)
 
 
 @app.get("/health")

@@ -10,6 +10,7 @@ import pandas as pd
 
 from . import datos, oxigeno, pronostico
 
+MAX_PROFUNDIDADES = 100  # cada una se recorre aparte: sin tope, un archivo podría bloquear el servidor
 SALINIDAD = 32.0  # psu; en un fiordo con mucho río es menor y hay que indicarla
 AVISO = (
     "Sea surface temperature for a cell of about 8 km, from a satellite and model product, not a "
@@ -91,18 +92,21 @@ def revisar_sensores(tabla: pd.DataFrame) -> dict:
     completas = tabla.dropna(subset=["temperature_c", "salinity_psu", "oxygen_mg_l"])
     if completas.empty:
         raise ValueError("No complete readings in the file")
+    if "depth_m" in completas and completas["depth_m"].nunique() > MAX_PROFUNDIDADES:
+        raise ValueError(f"More than {MAX_PROFUNDIDADES} different depths: is depth_m the right column?")
     minimo = oxigeno.oxigeno_minimo_mg_l(completas["temperature_c"], completas["salinity_psu"])
     margen = completas["oxygen_mg_l"].to_numpy() - minimo
     por_sensor = completas["depth_m"].to_numpy() if "depth_m" in completas else np.zeros(len(completas))
+    tiempo = completas["time"].dt.strftime("%Y-%m-%d %H:%M").to_numpy()
     episodios = []
     for profundidad in pd.unique(por_sensor):
         cual = por_sensor == profundidad
-        bajo, horas, m = margen[cual] < 0, completas["time"].to_numpy()[cual], margen[cual]
+        bajo, horas, m = margen[cual] < 0, tiempo[cual], margen[cual]
         cambios = np.flatnonzero(np.diff(np.concatenate([[0], bajo.astype(int), [0]])))
         for a, b in zip(cambios[::2], cambios[1::2], strict=True):
             episodios.append({
                 "depth_m": float(profundidad) if "depth_m" in completas else None,
-                "start": str(horas[a])[:16], "end": str(horas[b - 1])[:16],
+                "start": str(horas[a]), "end": str(horas[b - 1]),
                 "readings": int(b - a), "worst_margin_mg_l": round(float(m[a:b].min()), 2),
             })
     peor = int(np.argmin(margen))
@@ -119,7 +123,7 @@ def revisar_sensores(tabla: pd.DataFrame) -> dict:
     return {
         "readings": len(tabla), "complete_readings": len(completas),
         "below_minimum_pct": round(100 * float((margen < 0).mean()), 1),
-        "worst": {"time": str(completas["time"].iloc[peor])[:16], "margin_mg_l": round(float(margen[peor]), 2)},
+        "worst": {"time": str(tiempo[peor]), "margin_mg_l": round(float(margen[peor]), 2)},
         "warnings": avisos,
         "episodes": sorted(episodios, key=lambda e: e["worst_margin_mg_l"])[:50],
     }

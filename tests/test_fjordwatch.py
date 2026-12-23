@@ -188,6 +188,23 @@ def test_api_archivos():
     assert api.post("/sensors", files={"file": b"x" * (LIMITE + 100_000)}).status_code == 413
 
 
+def test_api_corta_un_cuerpo_sin_tamano_declarado():
+    def trozos():
+        yield b'--x\r\nContent-Disposition: form-data; name="file"; filename="a.csv"\r\n\r\n'
+        for _ in range(200):
+            yield b"x" * 100_000
+        yield b"\r\n--x--\r\n"
+
+    r = api.post("/sensors", content=trozos(), headers={"content-type": "multipart/form-data; boundary=x"})
+    assert r.status_code == 413
+
+
+def test_muchas_profundidades_se_rechazan():
+    filas = "".join(f"2026-01-01T00:00Z,12,32,8,{p}\n" for p in range(101))
+    with pytest.raises(ValueError, match="different depths"):
+        servicio.revisar_sensores(datos.leer_sensores(csv(filas)))
+
+
 def test_api_no_revela_el_fallo_del_proveedor(monkeypatch):
     def cae(*_a, **_k):
         raise requests.ConnectionError("https://interno/secreto")
