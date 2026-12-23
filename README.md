@@ -1,19 +1,97 @@
-# AI for environmental forecasting at aquaculture sites
+# Fjordwatch: sea temperature and oxygen warnings for salmon farms
 
 **English** · [Español](README.es.md)
 
-Deep-learning forecasts of ocean conditions (temperature, salinity, currents, oxygen and biogeochemistry) at a real salmon-farming concession in southern Chile, trained on outputs of the CROCO-OCEAN ocean model. For aquaculture and environmental-monitoring teams who want early warning of adverse conditions. MSc in Artificial Intelligence thesis (UNIR, 2021).
+Warm water holds less oxygen, and salmon need more of it. Fjordwatch forecasts sea temperature seven days ahead for farming areas in southern Chile, shows how much oxygen the fish will need, and checks a farm's own sensor file against that need. It began as an MSc thesis in Artificial Intelligence (UNIR, 2021), [kept below](#the-2021-thesis) with its error explained.
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3670A0?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-FF6F00?style=flat-square&logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
-[![Open the main notebook in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Giocrisrai/aquaculture-environmental-forecasting/blob/main/Datos_serie_temporal_TFM.ipynb)
+[![CI](https://github.com/Giocrisrai/aquaculture-environmental-forecasting/actions/workflows/ci.yml/badge.svg)](https://github.com/Giocrisrai/aquaculture-environmental-forecasting/actions/workflows/ci.yml)
+[![Dashboard](https://github.com/Giocrisrai/aquaculture-environmental-forecasting/actions/workflows/dashboard.yml/badge.svg)](https://giocrisrai.github.io/aquaculture-environmental-forecasting/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+**[Open the live dashboard](https://giocrisrai.github.io/aquaculture-environmental-forecasting/)**, updated every day.
+
+![Dashboard for Reloncaví Sound: latest temperature, warmest day ahead, oxygen needed, and a chart of the last 90 days with the seven-day forecast](docs/figures/fjordwatch.jpg)
+
+## Who it is for
+
+Chile's environmental regulator (SMA) began requiring salmon farms to [report oxygen, temperature and salinity in real time](https://www.innovasea.com/insights/chile-mandates-real-time-environmental-monitoring-at-salmon-farms/), at 5 and 10 metres, in 2020. Those sensors say what is happening now. Fjordwatch adds two things: what the temperature may do in the next week, and whether the oxygen you measure is enough at that temperature.
+
+## Use it
+
+You need [uv](https://docs.astral.sh/uv/) or Docker. No account or key.
+
+```bash
+git clone https://github.com/Giocrisrai/aquaculture-environmental-forecasting
+cd aquaculture-environmental-forecasting
+docker compose up --build          # dashboard and API at http://localhost:8000, API docs at /docs
+```
+
+Without Docker, on Linux, macOS or Windows:
+
+```bash
+uv sync
+uv run python -m fjordwatch.panel sitio       # build the dashboard with today's data
+uv run uvicorn fjordwatch.api:app             # serve it with the API
+```
+
+| What | How |
+|---|---|
+| Forecast at any sea point | `GET /forecast?lat=-43.9&lon=-73.75&salinity=32` |
+| Is this oxygen enough? | `GET /oxygen?temperature=15&oxygen=4.5` |
+| Review a sensor file | `POST /sensors` with a CSV: `time, temperature_c, salinity_psu, oxygen_mg_l` and, optionally, `depth_m` |
+
+**From an AI agent.** Fjordwatch is also an [MCP](https://modelcontextprotocol.io) server, so an assistant can answer "will oxygen be a problem at my site this week?" with these same numbers. It only reads. Add it to your client:
+
+```json
+{"mcpServers": {"fjordwatch": {
+  "command": "uv",
+  "args": ["run", "--directory", "/path/to/aquaculture-environmental-forecasting", "python", "-m", "fjordwatch.mcp_server"]
+}}}
+```
+
+## How good is the forecast?
+
+Mean absolute error over the seven days ahead, in °C, on 111 past start days per area that were not used to choose the model (run of 23 December 2026, without Chronos-3):
+
+| Area | "Same as today" | Fjordwatch | Better by | 80% band held |
+|---|---|---|---|---|
+| Reloncaví Sound | 0.57 | 0.50 | 12% | 81% |
+| Quellón, Chiloé | 0.34 | 0.30 | 13% | 78% |
+| Melinka, Guaitecas | 0.41 | 0.37 | 12% | 79% |
+| Aysén channels | 0.51 | 0.45 | 13% | 81% |
+| Clarence Island, Magallanes | 0.30 | 0.27 | 8% | 78% |
+
+The gain over assuming no change is real but modest. The dashboard keeps every forecast it publishes and scores it when the value arrives, next to "no change" and the data provider's own forecast.
+
+How it works:
+
+1. **Data.** Daily mean sea surface temperature since January 2024 from [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api), which serves MeteoFrance and Copernicus Marine data.
+2. **Models.** The seasonal cycle plus a fading anomaly, a regularised linear model and, in the daily job, [Chronos-3 mini](https://huggingface.co/amazon/chronos-3-mini), a pretrained time-series model used without extra training. The best on the older half of the test days is used, and the newer half gives the error.
+3. **Band.** Conformal: the width comes from recent errors that were already known on that day.
+4. **Oxygen.** Solubility from Garcia and Gordon (1992). The need comes from [Remen et al. (2016)](https://doi.org/10.1016/j.aquaculture.2016.07.037): 42% saturation at 7 °C and 76% at 19 °C to eat at their maximum.
+
+## Limits
+
+- **Not tested at a farm.** It is decision support, not a certified instrument or veterinary advice.
+- The temperature is for the **surface** and a cell of about 8 km, from satellite and models. Accuracy near the coast is limited, and farms measure at 5 and 10 metres.
+- It **does not forecast oxygen in the water**, only how much the fish need. Blooms, mixing and biomass also change it.
+- The straight line between the two oxygen points is our assumption. Outside 7 to 19 °C the limit stays fixed.
+- Open-Meteo's free service is for **non-commercial use**. A company needs its paid plan or another source.
+- The API has no accounts or rate limit. It listens on your computer only; put it behind a proxy before you expose it.
+
+The sample sensor file comes from the thesis' ocean model, not from a sensor. Its dates assume that the simulation clock started on 1 January 2020.
+
+Tests: `uv run pytest`. The code is in `fjordwatch/`, the dashboard in `web/`.
+
+# The 2021 thesis
+
+Deep-learning forecasts of ocean conditions at a salmon-farming concession in the Clarence Islands, trained on outputs of the CROCO-OCEAN model.
 
 ![LSTM forecast of water temperature 24 hours ahead from the previous 24 hours, on three test windows: inputs, true values and predictions](docs/figures/lstm-24h-forecast.png)
 
 *LSTM model: 24 hours of history in, 24 hourly temperature predictions out (standardized units), on three test windows. Figure from `Datos_serie_temporal_TFM.ipynb`. The test hours were also in the training data: see [the error found in 2026](#results-and-an-error-found-in-2026).*
 
-## Quickstart
+## Read or re-run the notebooks
 
 The notebooks are stored with their outputs, so you can read every figure and metric on GitHub without running anything. To explore the derived time series locally (needs [uv](https://docs.astral.sh/uv/)):
 
@@ -30,7 +108,7 @@ print(df[['temp Celsius', 'salt PSU', 'O2 umol L-1']].describe().round(3))
 
 This prints `(30690, 30)` and summary statistics for temperature, salinity and dissolved oxygen in the summer campaign.
 
-To re-run the models, open `Datos_serie_temporal_TFM.ipynb` in Colab (badge above) and point the `url_*` paths in the "ubicacion de los archivos" cell at the CSVs in `csv_croco_his3feb_mar/`. The notebooks were written for Google Colab with Google Drive (2021, TensorFlow 2.x).
+To re-run the models, open `Datos_serie_temporal_TFM.ipynb` in Colab ([open](https://colab.research.google.com/github/Giocrisrai/aquaculture-environmental-forecasting/blob/main/Datos_serie_temporal_TFM.ipynb)) and point the `url_*` paths in the "ubicacion de los archivos" cell at the CSVs in `csv_croco_his3feb_mar/`. The notebooks were written for Google Colab with Google Drive (2021, TensorFlow 2.x).
 
 ## Results, and an error found in 2026
 
@@ -83,10 +161,6 @@ Each is compared against naive baselines (repeat the last value, repeat the prev
 ## Stack
 
 `Python` · `TensorFlow / Keras` · `xarray / netCDF4` · `NumPy` · `Pandas` · `Matplotlib` · `seaborn`
-
-## From research to application
-
-This prototype is the methodological seed of an environmental-intelligence product for aquaculture: ingesting ocean models and sensors, forecasting risk variables, and early warning aligned with the environmental reporting the regulator requires.
 
 ## Citation
 

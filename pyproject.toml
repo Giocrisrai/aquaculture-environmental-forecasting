@@ -1,0 +1,51 @@
+[project]
+name = "fjordwatch"
+version = "0.1.0"
+description = "Early warning of sea temperature and oxygen for salmon farms in southern Chile"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "fastapi>=0.168",
+    "mcp>=2.4",
+    "numpy>=2.0",
+    "pandas>=2.3",
+    "python-multipart>=0.0.37",
+    "requests>=2.34",
+    "uvicorn>=0.58",
+]
+
+[project.optional-dependencies]
+chronos = ["chronos-forecasting>=3.0,<4", "torch>=2.7"]
+
+[dependency-groups]
+dev = ["httpx>=0.29", "pytest>=9", "ruff>=0.17"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["fjordwatch"]
+
+# En Linux, PyTorch solo para CPU: la versión normal trae varios GB de CUDA que aquí no se usan.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "I", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S603", "S607"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

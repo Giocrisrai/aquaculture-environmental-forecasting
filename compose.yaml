@@ -1,0 +1,8 @@
+services:
+  fjordwatch:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    read_only: true
+    tmpfs: ["/tmp", "/app/sitio:uid=10001"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
